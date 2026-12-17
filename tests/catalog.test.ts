@@ -17,7 +17,7 @@ describe("pricing catalog", () => {
 
   it("covers flagship, mid, and smallest tiers for each full provider", () => {
     // Groq is included only as the required open-weight provider; DeepSeek ships a two-model
-    // lineup (chat/reasoner). Both are documented exceptions in MODEL_TIERS.md.
+    // lineup (Pro and Flash). Both are documented exceptions in MODEL_TIERS.md.
     const fullProviders: Provider[] = ["openai", "anthropic", "google", "mistral"];
     for (const p of fullProviders) {
       const tiers = new Set(modelsByProvider(p).map((m) => m.tier));

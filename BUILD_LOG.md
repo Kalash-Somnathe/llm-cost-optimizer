@@ -35,74 +35,68 @@ stuck.
 
 ## Day 2 — 2026-12-17
 
-**Hours worked:** ~3
+**Hours worked:** ~8
 
 **Shipped today:**
-- Scaffolded the app: Next.js 15 + TypeScript (strict, `noUncheckedIndexedAccess`) + Vitest.
-- Built the pricing catalog (`src/lib/pricing/catalog.ts`) covering all six required providers —
-  OpenAI, Anthropic, Google, Mistral, DeepSeek, Groq — flagship/mid/small tiers. Every price is
-  checked against the official pricing page and recorded in `PRICING_SOURCES.md`; volatile or
-  not-cleanly-rendered figures are flagged `priceProvisional` rather than guessed.
-- Built the deterministic cost engine (`src/lib/engine/costEngine.ts`). It applies the five levers —
-  model downgrade, routing, batch, prompt caching, and the Meterline committed-use discount — as a
-  sequential pipeline, so each lever's saving is the marginal drop after the previous one. The
-  per-lever savings therefore sum **exactly** to total savings: no lever can be double-counted.
-- Wrote 14 passing tests (10 engine + 4 catalog), including the explicit no-double-count proof and a
-  test that Groq models (no cache tier) get zero caching savings.
-- Wrote `MODEL_TIERS.md` (tier framework + per-model placement + honest judgment notes).
-- Decision: use **Gemini 3.5 Flash-Lite (free tier)** for the intake LLM — native structured output and a
-  hard $0 cost ceiling, which is the cleanest answer to the "$5/day cap" rule. Built behind an adapter
-  so Groq/OpenAI is a one-file swap. (First choice was Gemini 2.5 Flash, but the API returns 404 for it
-  on a current key: "no longer available to new users". 3.5 Flash-Lite answered a live test call.)
+- Deterministic cost engine with five levers (model downgrade, routing, batch, prompt caching, Meterline's
+  committed-use discount). Each lever is measured as the drop it adds after the one before it, so the
+  credits sum exactly to the total saving: no lever can be double-counted. A test proves the sum.
+- Pricing catalog for six providers and `PRICING_SOURCES.md`, `MODEL_TIERS.md`.
+- Workload input page (feature 1): several lines per workload, all seven fields from the brief, form state
+  that survives a reload (validated with zod; a stale or tampered value falls back to the example).
+- Results page (feature 4): headline saving, a "credit ladder" drawn to scale, a line-by-line statement with
+  the three cheapest eligible models and what you give up, and an honest ending for each savings band.
+- Named the app **Rebill**: your LLM bill, re-issued with every saving itemised.
+- Lint (ESLint), type-check and test scripts, and the GitHub Actions workflow that runs all three.
+- 36 tests across engine, catalog and workload code. `TESTS.md` lists them.
 
-**Learned:**
-- The Dec-2026 pricing landscape moved a lot (new model generations, peak/off-peak tiers). Pulling the
-  official `.md` pricing pages directly beats trusting aggregators, which disagreed by 2-4x on some models.
-- Measuring each lever as a marginal step (rather than independent percentages) makes "don't double-count"
-  a structural property instead of something to remember — and it made the proof test trivial.
-
-**Stuck on:**
-- A few official price cells (Gemini 3.x/4 flagship output, Haiku 5.5, Mistral) didn't render cleanly in
-  this pass; flagged provisional in the catalog and queued for re-verification on Day 3.
-
-**Tomorrow:**
-- Build the workload input form (feature 1) with reload-persistent state, and the results page (feature 4)
-  with the per-lever contribution chart.
-- Re-verify the provisional prices against the rendered official pages.
-
-## Day 2, second session (Day 3 scope) — 2026-12-17
-
-**Hours worked:** ~4
-
-**Shipped today:**
-- Built the workload input page (feature 1): several lines per workload, all seven fields from the brief,
-  six providers with flagship/mid/small models, and form state that survives a reload (browser storage,
-  validated with zod; a stale or tampered value falls back to the example instead of crashing).
-- Built the results page (feature 4): headline annual saving, a "credit ladder" that shows the five levers
-  in the order the engine applies them with bars drawn to scale, a line-by-line statement with the three
-  cheapest eligible models and what you give up by taking each, and three honest endings for the savings
-  band (under $50 says so plainly, over $1,000 quantifies the committed-use credit).
-- Named the app **Rebill**: your LLM bill, re-issued with every saving itemised. The page is a statement,
-  so the credits are shown as arithmetic you can check.
-- 16 new tests (30 in total). The ladder test proves the printed arithmetic is exact to the cent:
-  today's bill minus every credit equals the re-issued bill.
+**Audit pass, and what it found (the part worth reading):**
+- **Half the catalog was stale.** I re-read every provider's official page against the catalog. Gemini 2.5 Pro
+  and 2.5 Flash no longer appear on Google's page, so those rows were unsourced guesses. DeepSeek now lists
+  two different models than I had. Groq's Llama 3.x are "contact sales" with no public price. Mistral's lineup
+  had changed. Anthropic had a flagship above Opus (Fable 5.2) and OpenAI had a mid model I had skipped
+  (GPT-6.2 Sol). All rewritten from the pages; nothing is flagged provisional any more.
+- **The tiers were not per task type, which the brief requires.** I had written "v1 is coarse" in
+  `MODEL_TIERS.md`. Now a small model counts as mid only on the task types its own provider names it for
+  (Anthropic names Haiku for classification, extraction and routing; Google names Flash-Lite for
+  summarisation and extraction). Everything else stays strict.
+- **Model choice ignored caching and batch.** It picked the lowest list price, so a model with no cache
+  price could win over a slightly dearer one that is cheaper to run. It now ranks by real cost, and never
+  recommends a model with a higher list price than today's.
+- **Caching assumed a 100% hit rate.** Now 90%, stated on the results page, with the limitation for
+  low-volume lines written down.
+- **The legacy GPT-4 models were labelled frontier**, which they are not in December 2026. Moved down a tier.
+  That is what changed the example result.
+- Fixed wording in the app that these changes made untrue ("from public benchmarks" became "how each
+  provider describes its models"), and rewrote ARCHITECTURE.md and README.md, which still said Tailwind and
+  listed the levers in the wrong order.
 
 **Decisions:**
-- The engine's own per-line note quotes internal codes ("good_enough"). I left the engine alone and wrote
-  the sentence the reader sees in a separate function, so the engine stays pure maths.
-- Show errors only after a field is left or a submit is attempted, then focus the first bad field.
-  Clearing a number to retype it should not flash red.
-- Designed and checked at 1920 x 1080 first (the real screen this is shown on), then 1440 and 375.
-  An earlier pass at 1440 left both sides of the page empty; fixed before commit.
+- Chose Gemini 3.5 Flash-Lite (free tier) for the intake LLM: structured output and a hard $0 ceiling,
+  which is the cleanest answer to the "$5/day" rule. Behind an adapter so it can be swapped.
+  (First choice, Gemini 2.5 Flash, returns 404 for a current key: "no longer available to new users".)
+- Written the engine's explanation separately from the engine, so the engine stays pure maths and the
+  reader never sees an internal code like "good_enough".
+- Errors show only after a field is left or a submit is attempted, then focus moves to the first bad field.
+- Designed and checked at 1920 by 1080 first (the screen this is shown on), then 1440 and 375. A first pass
+  at 1440 left both sides of the page empty; fixed before commit.
 
 **Learned:**
-- Storing form state in a hand-rolled external store (not component state) let the input page and the
-  results page read the same workload with no context provider, and server render stays stable.
+- Aggregators disagreed with the official pages by 2 to 4 times on some models. Reading the `.md` pricing
+  pages directly beats any summary.
+- A provider describing its own model is positioning, not evidence. The tier file says so in its first
+  section instead of citing a leaderboard I had not read.
+- Measuring each lever as a marginal step makes "don't double-count" a property of the code, not something
+  to remember.
 
 **Stuck on:**
-- Still owed: re-verify the prices flagged provisional against the official pages. Not done today.
-- No email capture or call booking yet. The page only states the honest band; lead capture is Day 4.
+- The example report shows 97% off ($850 a month to $25). That is the honest arithmetic of GPT-4o's price
+  against Mistral Small 4's, but it reads as too good. To revisit on 20 Dec with a more realistic example.
+- The verifier flagged one pixel-change under reduced motion in a single parallel run; two re-runs passed
+  and ten manual probes saw nothing, so I treated it as load noise. Noting it rather than hiding it.
+- No email capture or call booking yet. The page states the honest band; lead capture is 18 Dec.
 
 **Tomorrow:**
-- Plain-English intake with Gemini, schema validation and the manual fallback; PROMPTS.md.
-- Lead capture in the database (server side only), and the report email.
+- Plain-English intake with Gemini, schema validation and the manual fallback; `PROMPTS.md`.
+- Lead capture in Supabase (server side only) and the report email through Resend.
+- The 2 tests on validating LLM output.

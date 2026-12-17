@@ -4,6 +4,7 @@ import {
 } from "@/lib/pricing/catalog";
 import {
   QUALITY_TIER_RANK,
+  effectiveTier,
   REQUIREMENT_MIN_TIER,
   type Model,
   type WorkloadLine,
@@ -19,9 +20,16 @@ import {
 //    exactly to (current - optimised): no lever can be double-counted. This is the
 //    property proven by the engine tests.
 //  - Lever order: downgrade -> routing -> batch -> caching -> committed discount.
+//  - Caching: 90% of requests that carry the repeated prefix are assumed to hit the cache. The
+//    rest (first request, expired entries) pay the normal input rate. Low-volume lines will
+//    see fewer hits than this, so treat the caching figure as an upper bound for them.
+//  - Batch and caching are not stacked: batch traffic is priced at the batch rate alone.
+//  - The model is chosen by what the line would really cost on it (batch and caching applied),
+//    never by list price alone, and never a model with a higher list price than today's.
 // ---------------------------------------------------------------------------
 
 export const COMMITTED_DISCOUNT = 0.2;
+export const CACHE_HIT_RATE = 0.9;
 
 export const ROUTING_SHARE: Record<WorkloadLine["quality"], number> = {
   frontier: 0,
@@ -38,7 +46,7 @@ export type LeverKey =
 
 export interface ModelOption {
   model: Model;
-  monthlyCost: number; // base cost for this line on this model, no other levers
+  monthlyCost: number; // cost for this line on this model with its batch share and cached prefix priced in
 }
 
 export interface LineResult {
@@ -81,7 +89,7 @@ function perRequestCached(
 ): number {
   // No caching tier on this model => the prefix is billed at the normal input rate.
   const cacheRate = model.cachedInputPerM ?? model.inputPerM;
-  const cachedTok = inTok * cachedPrefixShare;
+  const cachedTok = inTok * cachedPrefixShare * CACHE_HIT_RATE;
   const freshTok = inTok - cachedTok;
   return (
     (freshTok * model.inputPerM + cachedTok * cacheRate + outTok * model.outputPerM) /
@@ -97,17 +105,41 @@ function monthlyBase(line: WorkloadLine, model: Model): number {
 /** Models whose quality tier meets the line's requirement for its task type. */
 function eligibleModels(line: WorkloadLine): Model[] {
   const minRank = QUALITY_TIER_RANK[REQUIREMENT_MIN_TIER[line.quality]];
-  return MODELS.filter((m) => QUALITY_TIER_RANK[m.tier] >= minRank);
+  return MODELS.filter((m) => QUALITY_TIER_RANK[effectiveTier(m, line.taskType)] >= minRank);
 }
 
-/** Cheapest eligible model for this line (the downgrade recommendation). */
+/**
+ * What the line would cost on this model once its batch share and cached prefix are priced in
+ * (routing and the committed discount come later and apply the same way to every candidate).
+ */
+function leveredCost(line: WorkloadLine, model: Model): number {
+  const perReq = perRequest(model, line.avgInputTokens, line.avgOutputTokens);
+  const perReqCached = perRequestCached(
+    model,
+    line.avgInputTokens,
+    line.avgOutputTokens,
+    line.cachedPrefixShare,
+  );
+  const batchMult = model.batchDiscount ?? 1;
+  return (
+    line.requestsPerMonth *
+    (line.batchableShare * perReq * batchMult + (1 - line.batchableShare) * perReqCached)
+  );
+}
+
+/**
+ * The downgrade recommendation: of the models that meet the quality bar and do not cost more at
+ * list price than today's, the one that is cheapest to actually run. Staying put is allowed.
+ */
 function chooseRecommended(line: WorkloadLine, current: Model): Model {
-  const eligible = eligibleModels(line);
+  const currentBase = monthlyBase(line, current);
   let best = current;
-  let bestCost = monthlyBase(line, current);
-  for (const m of eligible) {
-    const cost = monthlyBase(line, m);
-    if (cost < bestCost) {
+  let bestCost = leveredCost(line, current);
+  for (const m of eligibleModels(line)) {
+    if (monthlyBase(line, m) > currentBase) continue;
+    const cost = leveredCost(line, m);
+    const tie = Math.abs(cost - bestCost) < 1e-9;
+    if (cost < bestCost - 1e-9 || (tie && monthlyBase(line, m) < monthlyBase(line, best))) {
       best = m;
       bestCost = cost;
     }
@@ -182,9 +214,9 @@ export function evaluateLine(line: WorkloadLine): LineResult {
   const optimised = afterCommitted;
   const monthlySavings = current$ - optimised;
 
-  // Top 3 eligible options by base cost, for the per-line comparison table.
+  // Top 3 eligible options by what they would really cost, for the per-line comparison table.
   const topOptions: ModelOption[] = eligibleModels(line)
-    .map((m) => ({ model: m, monthlyCost: roundCents(monthlyBase(line, m)) }))
+    .map((m) => ({ model: m, monthlyCost: roundCents(leveredCost(line, m)) }))
     .sort((a, b) => a.monthlyCost - b.monthlyCost)
     .slice(0, 3);
 

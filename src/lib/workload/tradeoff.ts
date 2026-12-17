@@ -1,4 +1,4 @@
-import { QUALITY_TIER_RANK, type Model, type WorkloadLine } from "@/lib/types";
+import { QUALITY_TIER_RANK, effectiveTier, type Model, type WorkloadLine } from "@/lib/types";
 
 const TIER_NAME = { small: "small", mid: "mid", frontier: "frontier" } as const;
 
@@ -17,8 +17,8 @@ export function tradeOff(option: Model, current: Model, line: WorkloadLine): str
 
   const notes: string[] = [];
 
-  const o = QUALITY_TIER_RANK[option.tier];
-  const c = QUALITY_TIER_RANK[current.tier];
+  const o = QUALITY_TIER_RANK[effectiveTier(option, line.taskType)];
+  const c = QUALITY_TIER_RANK[effectiveTier(current, line.taskType)];
   if (o < c) {
     notes.push("A tier below today's model: test it on your own examples first.");
   } else if (o === c) {

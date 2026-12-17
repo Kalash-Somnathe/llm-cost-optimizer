@@ -52,6 +52,15 @@ export interface Model {
   priceChecked: string; // ISO date
   // true when the figure needs re-verification before launch (volatile / incomplete source).
   priceProvisional?: boolean;
+  // Task types the provider's own documentation names this small model for (see MODEL_TIERS.md).
+  // On those tasks a small model counts as mid tier; on every other task it stays small.
+  strongFor?: TaskType[];
+}
+
+/** The tier a model holds for one task type. Only a small model can move, and only up to mid. */
+export function effectiveTier(model: Pick<Model, "tier" | "strongFor">, task: TaskType): QualityTier {
+  if (model.tier === "small" && model.strongFor?.includes(task)) return "mid";
+  return model.tier;
 }
 
 // One line of a user's workload.

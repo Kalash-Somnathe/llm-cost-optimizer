@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { evaluateLine, evaluateReport, COMMITTED_DISCOUNT } from "@/lib/engine/costEngine";
-import type { WorkloadLine } from "@/lib/types";
+import { getModel } from "@/lib/pricing/catalog";
+import { effectiveTier, type WorkloadLine } from "@/lib/types";
 
 // A reusable base line; individual tests override only what they exercise.
 function line(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
@@ -60,14 +61,33 @@ describe("cost engine", () => {
     expect(r.leverSavings.caching).toBe(0);
   });
 
-  it("gives no caching savings on a model with no cache tier (e.g. Groq), even with a prefix", () => {
-    // quality "cheapest" lets the engine pick the cheapest small model; for an input-heavy
-    // mix that is the Groq Llama 8B model, which has no prompt-caching tier.
+  it("gives no caching savings on a model with no cache tier (e.g. Ministral), even with a prefix", () => {
+    // Already on the cheapest list-price model, which has no published cache price.
     const r = evaluateLine(
-      line({ quality: "cheapest", avgInputTokens: 4_000, avgOutputTokens: 100, cachedPrefixShare: 0.8, batchableShare: 0 }),
+      line({ modelId: "ministral-3-3b", provider: "mistral", quality: "cheapest", avgInputTokens: 4_000, avgOutputTokens: 100, cachedPrefixShare: 0.8, batchableShare: 0 }),
     );
+    expect(r.recommendedModel.id).toBe("ministral-3-3b");
     expect(r.recommendedModel.cachedInputPerM).toBeUndefined();
     expect(r.leverSavings.caching).toBe(0);
+  });
+
+  it("picks a model that is cheaper to run with caching over one with a lower list price", () => {
+    // Ministral 3 (3B) has the lowest list price here but no cache price. With 90% of a long
+    // input repeated, a cache-capable small model costs less to actually run, so it wins.
+    const r = evaluateLine(
+      line({ quality: "cheapest", avgInputTokens: 4_000, avgOutputTokens: 20, cachedPrefixShare: 0.9, batchableShare: 0 }),
+    );
+    expect(r.recommendedModel.id).not.toBe("ministral-3-3b");
+    expect(r.recommendedModel.cachedInputPerM).toBeDefined();
+    expect(r.leverSavings.caching).toBeGreaterThan(0);
+  });
+
+  it("never recommends a model whose list price is higher than today's", () => {
+    // A cache-heavy line on the cheapest model must not be "downgraded" to a pricier one.
+    const r = evaluateLine(
+      line({ modelId: "ministral-3-3b", provider: "mistral", quality: "cheapest", avgInputTokens: 4_000, avgOutputTokens: 20, cachedPrefixShare: 0.9, batchableShare: 0 }),
+    );
+    expect(r.leverSavings.downgrade).toBeGreaterThanOrEqual(0);
   });
 
   it("gives no batch savings when nothing can wait", () => {
@@ -85,10 +105,10 @@ describe("cost engine", () => {
   it("flags an already-efficient setup honestly instead of inventing savings", () => {
     // Already on the cheapest small model, nothing cacheable or batchable.
     const r = evaluateLine(
-      line({ modelId: "llama-3.1-8b-instant", provider: "groq", quality: "cheapest", cachedPrefixShare: 0, batchableShare: 0, avgInputTokens: 4_000, avgOutputTokens: 100 }),
+      line({ modelId: "ministral-3-3b", provider: "mistral", quality: "cheapest", cachedPrefixShare: 0, batchableShare: 0, avgInputTokens: 4_000, avgOutputTokens: 100 }),
     );
     expect(r.leverSavings.downgrade).toBeGreaterThanOrEqual(0);
-    expect(r.recommendedModel.id).toBe("llama-3.1-8b-instant");
+    expect(r.recommendedModel.id).toBe("ministral-3-3b");
   });
 
   it("aggregates a multi-line report and bands savings for the CTA", () => {
@@ -102,5 +122,25 @@ describe("cost engine", () => {
     // Report totals reconcile with the sum of its lines.
     const lineSum = report.lines.reduce((a, r) => a + r.optimisedMonthly, 0);
     expect(report.optimisedMonthly).toBeCloseTo(lineSum, 1);
+  });
+
+  it("lets a small model satisfy 'good enough' only on the tasks its provider names it for", () => {
+    const classification = evaluateLine(line({ taskType: "classification", quality: "good_enough", cachedPrefixShare: 0, batchableShare: 0 }));
+    expect(classification.recommendedModel.tier).toBe("small");
+
+    const code = evaluateLine(line({ taskType: "code", quality: "good_enough", cachedPrefixShare: 0, batchableShare: 0 }));
+    expect(code.recommendedModel.tier).not.toBe("small");
+  });
+
+  it("moves a small model up to mid only on the task types its provider names it for", () => {
+    const flashLite = getModel("gemini-3.5-flash-lite")!;
+    const haiku = getModel("claude-haiku-5-5")!;
+    const opus = getModel("claude-opus-5-5")!;
+    expect(effectiveTier(flashLite, "summarisation")).toBe("mid");
+    expect(effectiveTier(flashLite, "classification")).toBe("mid");
+    expect(effectiveTier(flashLite, "code")).toBe("small");
+    expect(effectiveTier(haiku, "classification")).toBe("mid");
+    expect(effectiveTier(haiku, "summarisation")).toBe("small");
+    expect(effectiveTier(opus, "classification")).toBe("frontier");
   });
 });

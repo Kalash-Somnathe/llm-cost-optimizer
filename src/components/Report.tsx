@@ -1,6 +1,11 @@
 import { PencilSimple, Warning } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
-import { COMMITTED_DISCOUNT, ROUTING_SHARE, evaluateReport } from "@/lib/engine/costEngine";
+import {
+  CACHE_HIT_RATE,
+  COMMITTED_DISCOUNT,
+  ROUTING_SHARE,
+  evaluateReport,
+} from "@/lib/engine/costEngine";
 import { MODELS } from "@/lib/pricing/catalog";
 import type { WorkloadLine } from "@/lib/types";
 import { formatCredit, formatIsoDate, formatMoney, formatPercent } from "@/lib/workload/format";
@@ -179,7 +184,10 @@ export default function Report({ lines, isExample }: Props) {
                 <li>
                   <span>
                     Models are matched to your quality bar by tier: frontier, mid or small. Only models
-                    at or above the tier you ask for are considered.
+                    at or above the tier you ask for are considered. A small model counts as mid only
+                    on the tasks its own provider names it for. We then pick the one that is cheapest
+                    to run with your batch share and cached prefix priced in, never one with a higher
+                    list price than today&rsquo;s.
                   </span>
                 </li>
                 <li>
@@ -210,12 +218,14 @@ export default function Report({ lines, isExample }: Props) {
                   said can wait 24 hours.
                 </li>
                 <li>
-                  Caching bills the repeated prefix at the cache-read price. Cache writes are not
-                  charged separately.
+                  Caching bills the repeated prefix at the cache-read price, and we assume{" "}
+                  {formatPercent(CACHE_HIT_RATE)} of requests hit the cache. Cache writes are not
+                  charged separately, and low-volume lines will see fewer hits.
                 </li>
                 <li>
-                  Model tiers are our own placement from public benchmarks. Test any switch on your
-                  own examples first.
+                  Model tiers are our own placement, based on how each provider describes its
+                  models. They are judgment, not benchmark scores. Test any switch on your own
+                  examples first.
                 </li>
               </ul>
             </div>

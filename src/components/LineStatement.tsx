@@ -74,7 +74,7 @@ export default function LineStatement({ result: r, index }: Props) {
               <tr>
                 <th scope="col">Model</th>
                 <th scope="col" className="num">
-                  A month at list price
+                  A month, with batch and caching
                 </th>
                 <th scope="col" className="num">
                   Against today

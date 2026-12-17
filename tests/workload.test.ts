@@ -88,16 +88,16 @@ describe("tradeOff", () => {
   });
 
   it("warns about a tier drop and a provider switch together", () => {
-    const small = getModel("llama-3.1-8b-instant")!;
+    const small = getModel("openai/gpt-oss-20b")!;
     const text = tradeOff(small, current, line);
     expect(text).toMatch(/tier below/);
     expect(text).toMatch(/Switches provider/);
   });
 
   it("flags a missing cache price only when the line actually has a cached prefix", () => {
-    const groq = getModel("llama-3.3-70b-versatile")!;
-    expect(tradeOff(groq, current, line)).toMatch(/No prompt-cache price/);
-    expect(tradeOff(groq, current, { ...line, cachedPrefixShare: 0 })).not.toMatch(/No prompt-cache/);
+    const noCache = getModel("mistral-small-4")!;
+    expect(tradeOff(noCache, current, line)).toMatch(/No prompt-cache price/);
+    expect(tradeOff(noCache, current, { ...line, cachedPrefixShare: 0 })).not.toMatch(/No prompt-cache/);
   });
 });
 
