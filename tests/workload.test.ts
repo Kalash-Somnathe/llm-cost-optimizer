@@ -3,6 +3,7 @@ import { evaluateReport } from "@/lib/engine/costEngine";
 import { getModel } from "@/lib/pricing/catalog";
 import { buildLadder } from "@/lib/workload/ladder";
 import { EXAMPLE_LINES, newLine, parseStored } from "@/lib/workload/schema";
+import { lineReason } from "@/lib/workload/reason";
 import { tradeOff } from "@/lib/workload/tradeoff";
 import { countErrors, validateLine } from "@/lib/workload/validate";
 import { formatChange, formatCredit, formatMoney } from "@/lib/workload/format";
@@ -128,5 +129,20 @@ describe("buildLadder: the printed arithmetic is exact", () => {
     const noBatch = EXAMPLE_LINES.map((l) => ({ ...l, batchableShare: 0 }));
     const ladder = buildLadder(evaluateReport(noBatch));
     expect(ladder.rows.find((r) => r.key === "batch")!.saving).toBe(0);
+  });
+});
+
+describe("lineReason", () => {
+  it("never shows an internal code such as good_enough to the reader", () => {
+    const report = evaluateReport(EXAMPLE_LINES);
+    for (const r of report.lines) {
+      expect(lineReason(r)).not.toMatch(/[a-z]+_[a-z]+/);
+    }
+  });
+
+  it("says there is almost nothing to take off when the saving is under a dollar", () => {
+    const tiny = { ...EXAMPLE_LINES[0]!, requestsPerMonth: 1, avgInputTokens: 10, avgOutputTokens: 10 };
+    const r = evaluateReport([tiny]).lines[0]!;
+    expect(lineReason(r)).toMatch(/almost nothing/);
   });
 });

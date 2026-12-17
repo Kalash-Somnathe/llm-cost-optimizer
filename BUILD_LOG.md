@@ -69,3 +69,40 @@ stuck.
 - Build the workload input form (feature 1) with reload-persistent state, and the results page (feature 4)
   with the per-lever contribution chart.
 - Re-verify the provisional prices against the rendered official pages.
+
+## Day 2, second session (Day 3 scope) — 2026-12-17
+
+**Hours worked:** ~4
+
+**Shipped today:**
+- Built the workload input page (feature 1): several lines per workload, all seven fields from the brief,
+  six providers with flagship/mid/small models, and form state that survives a reload (browser storage,
+  validated with zod; a stale or tampered value falls back to the example instead of crashing).
+- Built the results page (feature 4): headline annual saving, a "credit ladder" that shows the five levers
+  in the order the engine applies them with bars drawn to scale, a line-by-line statement with the three
+  cheapest eligible models and what you give up by taking each, and three honest endings for the savings
+  band (under $50 says so plainly, over $1,000 quantifies the committed-use credit).
+- Named the app **Rebill**: your LLM bill, re-issued with every saving itemised. The page is a statement,
+  so the credits are shown as arithmetic you can check.
+- 16 new tests (30 in total). The ladder test proves the printed arithmetic is exact to the cent:
+  today's bill minus every credit equals the re-issued bill.
+
+**Decisions:**
+- The engine's own per-line note quotes internal codes ("good_enough"). I left the engine alone and wrote
+  the sentence the reader sees in a separate function, so the engine stays pure maths.
+- Show errors only after a field is left or a submit is attempted, then focus the first bad field.
+  Clearing a number to retype it should not flash red.
+- Designed and checked at 1920 x 1080 first (the real screen this is shown on), then 1440 and 375.
+  An earlier pass at 1440 left both sides of the page empty; fixed before commit.
+
+**Learned:**
+- Storing form state in a hand-rolled external store (not component state) let the input page and the
+  results page read the same workload with no context provider, and server render stays stable.
+
+**Stuck on:**
+- Still owed: re-verify the prices flagged provisional against the official pages. Not done today.
+- No email capture or call booking yet. The page only states the honest band; lead capture is Day 4.
+
+**Tomorrow:**
+- Plain-English intake with Gemini, schema validation and the manual fallback; PROMPTS.md.
+- Lead capture in the database (server side only), and the report email.
