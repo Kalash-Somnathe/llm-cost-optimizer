@@ -50,9 +50,10 @@ stuck.
 - Wrote 14 passing tests (10 engine + 4 catalog), including the explicit no-double-count proof and a
   test that Groq models (no cache tier) get zero caching savings.
 - Wrote `MODEL_TIERS.md` (tier framework + per-model placement + honest judgment notes).
-- Decision: use **Gemini 2.5 Flash (free tier)** for the intake LLM — native structured output and a
+- Decision: use **Gemini 3.5 Flash-Lite (free tier)** for the intake LLM — native structured output and a
   hard $0 cost ceiling, which is the cleanest answer to the "$5/day cap" rule. Built behind an adapter
-  so Groq/OpenAI is a one-file swap.
+  so Groq/OpenAI is a one-file swap. (First choice was Gemini 2.5 Flash, but the API returns 404 for it
+  on a current key: "no longer available to new users". 3.5 Flash-Lite answered a live test call.)
 
 **Learned:**
 - The Dec-2026 pricing landscape moved a lot (new model generations, peak/off-peak tiers). Pulling the
