@@ -1,6 +1,6 @@
 # Tests
 
-36 automated tests in 3 files, run with Vitest. All pass locally; CI runs them on every push to main.
+40 automated tests in 4 files, run with Vitest. All pass locally; CI runs them on every push to main.
 
 ```bash
 npm test              # run everything once
@@ -10,8 +10,8 @@ npm run typecheck     # TypeScript, strict
 ```
 
 The brief asks for 8 or more tests, at least 5 on the cost engine (including one that proves levers are
-not double-counted) and at least 2 on validating LLM output. The engine has 14, including that proof.
-The 2 or more on LLM output validation arrive with the intake feature (18 Dec, see the end of this file).
+not double-counted) and at least 2 on validating LLM output. The engine has 14, including that proof,
+and intake validation has 4 (`tests/intake.test.ts`).
 
 ## `tests/engine.test.ts`: the cost engine (14)
 
@@ -52,8 +52,11 @@ The 2 or more on LLM output validation arrive with the intake feature (18 Dec, s
 | buildLadder | 3 | The printed statement is exact: today minus every credit equals the re-issued bill to the cent, in the documented order |
 | lineReason | 2 | The one-sentence reason never shows an internal code, and says so plainly when the saving is under a dollar |
 
-## Coming with the intake feature (18 Dec)
+## `tests/intake.test.ts`: validating LLM intake output (4)
 
-At least 2 tests on validating LLM output: a well-formed reply is accepted, and a reply with a wrong
-type, a missing field or an out-of-range share is rejected so the manual form is shown. These are not
-written yet, so this file does not list them.
+| Test | What it covers |
+| --- | --- |
+| accepts a valid extracted workload and preserves inferred flags | Well-formed JSON passes and keeps `inferred` flags for the review UI |
+| rejects out-of-range share values | `cachedPrefixShare: 1.5` is rejected |
+| rejects missing required fields and wrong types | String `requestsPerMonth` and missing required fields are rejected |
+| rejects unknown model ids and provider mismatches | Unlisted model id (`gpt-does-not-exist`) and mismatched provider (`anthropic` + `gpt-4o`) are rejected |

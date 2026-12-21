@@ -1,38 +1,39 @@
 # Architecture
 
-Status key: **built** means it exists in the repo and is tested; **planned** means designed here and
-due on the date named, not yet written.
+Status key: **built** means it exists in the repo and passes typecheck/lint/tests.
 
 ## System diagram
 
 ```
 Browser (Next.js client)
-  |  workload form (built), results page (built), shared result page (planned, 19 Dec)
+  |  workload form (built), results page (built), shared result page /r/[id] (built)
   |
   |  state: browser storage, validated on read              (built)
   |  cost engine: pure TypeScript, runs in the browser      (built)
   |
-  +-- POST /api/intake      -> Gemini (server-side key) -> JSON -> zod schema   (planned, 18 Dec)
-  +-- POST /api/lead        -> Supabase (leads) -> Resend email                   (planned, 18 Dec)
-  +-- GET  /r/[id]          -> Supabase (stripped result) -> same Report view     (planned, 19 Dec)
-  +-- GET  /r/[id]/og       -> generated Open Graph image with the savings figure (planned, 19 Dec)
+  +-- POST /api/intake      -> Gemini (server-side key) -> JSON -> zod + catalog check   (built)
+  +-- POST /api/report      -> Supabase (reports, stripped + server-recomputed)          (built)
+  +-- POST /api/lead        -> Supabase (leads) -> Resend email                          (built)
+  +-- GET  /r/[id]          -> Supabase (stripped result) -> same Report view            (built)
+  +-- GET  /r/[id]/opengraph-image -> ImageResponse with the savings figure              (built)
 ```
 
 ## Data flow, from plain English to the final report
 
 1. **Describe.** The visitor types a sentence about their workload, or skips this and uses the form.
-2. **Extract (planned, 18 Dec).** The server sends the text to Gemini with a fixed prompt (`PROMPTS.md`)
-   and a response schema. The reply is parsed and validated with zod. Anything that fails validation,
-   times out or errors is discarded and the visitor sees the manual form with a clear message.
+2. **Extract (built).** The server sends the text to Gemini with a fixed prompt (`PROMPTS.md`)
+   and a response schema. The reply is parsed and validated with zod plus catalog/provider checks.
+   Anything that fails validation, times out (8 s), hits a limit, or errors is discarded and the
+   visitor sees the manual form with a clear message.
 3. **Review.** Extracted fields are shown for editing, with the inferred ones marked. No cost is
    calculated until the visitor confirms.
 4. **Compute.** The confirmed lines go to the cost engine, which is plain TypeScript with no network
    call and no LLM. Same input, same output, always.
 5. **Report.** The result is rendered as a statement: headline saving, a ladder of the five credits in
    the order they were applied, a line-by-line section with the three cheapest eligible models.
-6. **Save or share (planned, 18 and 19 Dec).** Only after seeing the result the visitor may enter an
-   email. The lead goes to Supabase, an email goes out through Resend, and the report gets a public URL
-   with the email and company name stripped.
+6. **Save or share (built).** Only after seeing the result the visitor may create a share link
+   (`POST /api/report`) or enter an email (`POST /api/lead`). Leads go to Supabase, an optional email
+   goes out through Resend, and `/r/[id]` renders the public report with email and company stripped.
 
 ## Why this stack
 
@@ -48,8 +49,8 @@ Browser (Next.js client)
 - **Gemini 3.5 Flash-Lite for intake.** It supports structured output and has a free tier, which makes
   the daily spend ceiling zero by construction (see below). The call sits behind one adapter, so
   swapping providers is a one-file change.
-- **Resend and Vercel.** Resend for the one transactional email; Vercel because the app is Next.js and
-  gets preview URLs for free.
+- **Resend and Netlify.** Resend for the one transactional email; Netlify hosts the Next.js app
+  with environment variables configured in the site dashboard.
 
 ## The cost engine
 
@@ -79,23 +80,27 @@ price even when a slightly dearer one with a cache is cheaper in practice.
 
 **Tiers.** Quality tiers per task type, with sources and judgment calls, are in `MODEL_TIERS.md`.
 
-## How LLM cost and latency stay bounded (planned, 18 Dec)
+## How LLM cost and latency stay bounded (built)
 
-- The LLM is used in exactly one place, the intake call. The cost engine never calls one.
-- Free tier on the intake model, so the key cannot be billed beyond zero. If the free quota is hit the
-  endpoint returns the manual-form fallback rather than failing.
-- A maximum input length on the intake text, a per-IP rate limit on the intake and lead routes, and a
-  hard daily call counter on the server. When the counter is reached, intake is switched off for the
-  day and the visitor sees the manual form with a message saying why.
-- A request timeout on the model call, so a slow reply costs the visitor a few seconds, not a hang.
+- The LLM is used in exactly one place, `POST /api/intake`. The cost engine never calls one.
+- Free tier on `gemini-3.5-flash-lite` keeps direct spend at zero on the starter quota.
+- Input capped at 1,500 chars (8 KB body cap), per-IP rate limit of 15/hour, and global daily cap
+  (`GEMINI_DAILY_CAP`, default 200/day) stored in Supabase via `consume_quota`. When the counter is
+  reached, intake returns HTTP `429` with `fallback: true` and directs the user to the manual form.
+- An 8-second `AbortController` timeout prevents slow upstream responses from hanging requests.
 
-## Data model (Supabase, planned 18 Dec)
+## Data model (`supabase/schema.sql`)
 
-- `leads`: email, optional company, role and monthly spend band, and the id of the report. Private.
-  Row-level security on, inserts only through the server route.
-- `reports`: the workload lines and computed totals, with a public id. No email or company.
+- `reports`: `id text pk`, `lines jsonb`, `totals jsonb`, `created_at`. Public share snapshots, with
+  no email or company fields.
+- `leads`: `id uuid pk`, `report_id`, `email`, `company`, `role`, `spend_band`, `kind` (`report` |
+  `price_alert` | `meterline`), `created_at`. Private.
+- `rate_limits`: `bucket text pk`, `count integer`, `reset_at timestamptz`. Accessed atomically via
+  `public.consume_quota(p_bucket, p_limit, p_window_seconds)`.
+- Row-level security is enabled on all three tables with **no public policies**. Every read and write
+  goes through server routes using `SUPABASE_SECRET_KEY`.
 
-## What to change to handle 10,000 reports a day (planned write-up, 20 Dec)
+## What to change to handle 10,000 reports a day
 
 Today's design already keeps the expensive part off the server: the cost engine runs in the browser,
 so report volume does not cost compute. The pressure points at 10,000 a day are the share page and the

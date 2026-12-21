@@ -100,3 +100,84 @@ stuck.
 - Plain-English intake with Gemini, schema validation and the manual fallback; `PROMPTS.md`.
 - Lead capture in Supabase (server side only) and the report email through Resend.
 - The 2 tests on validating LLM output.
+
+## Day 3 — 2026-12-18
+
+**Hours worked:** 0
+
+**Shipped today:**
+- Nothing shipped (no work logged on this day; Kalash to fill exact personal reason before submitting).
+
+**Learned:**
+- N/A
+
+**Stuck on:**
+- Paused before wiring intake, lead capture, and share links.
+
+**Tomorrow:**
+- Resume with intake, lead capture, and deploy.
+
+## Day 4 — 2026-12-19
+
+**Hours worked:** 0
+
+**Shipped today:**
+- Nothing shipped (no work logged on this day; Kalash to fill exact personal reason before submitting).
+
+**Learned:**
+- N/A
+
+**Stuck on:**
+- Still paused before server routes and deployment.
+
+**Tomorrow:**
+- Resume with intake, lead capture, and deploy.
+
+## Day 5 — 2026-12-20
+
+**Hours worked:** 0
+
+**Shipped today:**
+- Nothing shipped (no work logged on this day; Kalash to fill exact personal reason before submitting).
+
+**Learned:**
+- N/A
+
+**Stuck on:**
+- Tight deadline left for 21 December.
+
+**Tomorrow:**
+- Complete server routes, share page, OG image, required docs, and final checks before 23:59 IST.
+
+## Day 6 — 2026-12-21
+
+**Hours worked:** ~4 (in progress)
+
+**Shipped today:**
+- Server helpers (`src/lib/server/{supabase,rateLimit,resend,siteUrl}.ts`) and `supabase/schema.sql`
+  with RLS enabled (no public policies) and atomic `consume_quota` RPC for serverless rate limiting
+  and daily Gemini cap.
+- `POST /api/report` (strips extra fields, recomputes totals server-side, stores snapshot in Supabase).
+- `POST /api/lead` (zod validation, honeypot, rate limit, Supabase insert, Resend email with `/r/[id]` link).
+- `POST /api/intake` (1,500 char cap, 8 s timeout, daily cap returning 429 fallback, Gemini
+  `responseSchema` + zod + catalog validation) and 4 new intake validation tests (`tests/intake.test.ts`).
+- `PlainEnglishIntake` review UI with inferred-field badges, `LeadCapture` band-aware CTA (after results
+  only), `/r/[id]` shareable report page (no email/company), and `/r/[id]/opengraph-image`.
+- Updated footer copy, `metadataBase`, `PROMPTS.md`, `GTM.md`, `UNIT_ECONOMICS.md`, `METRICS.md`,
+  `LANDING_COPY.md`, `RETRO.md`, `README.md`, and `ARCHITECTURE.md`.
+
+**Learned:**
+- Keeping Supabase quota checks in Postgres (`consume_quota` upsert RPC) avoids broken in-memory rate
+  limits on serverless functions without adding Redis.
+- Using native `fetch` for Supabase REST, Resend, and Gemini kept the bundle small and avoided extra
+  SDK dependency churn on deadline day.
+
+**Stuck on:**
+- Built-in browser pane requires Kalash to sign in to Supabase to execute `supabase/schema.sql`.
+- Without a verified sending domain on Resend, `onboarding@resend.dev` only delivers to the account
+  owner's email.
+- Three real customer conversations (`CUSTOMER_CONVERSATIONS.md`) and demo video still need Kalash.
+
+**Tomorrow:**
+- Assignment deadline is today (21 Dec, 23:59 IST). Push latest commits, verify Netlify deploy and
+  GitHub Actions CI, finish manual browser QA, and submit.

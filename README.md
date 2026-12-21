@@ -6,33 +6,36 @@ statement they can read in a minute. It is for engineers and founders whose API 
 and it is a free lead-generation tool for Meterline (a fictional company for this assignment) that sells
 committed-use capacity and a routing gateway.
 
-> **Status:** in development. The workload form, the cost engine and the results page are built and
-> tested. AI intake, lead capture, the shareable result URL and the deploy are planned for 18 to 20
-> December, as set out in `BUILD_LOG.md`. This README fills in as each lands.
+**Live URL:** `https://melodic-kitten-964c15.netlify.app` *(verify after pushing latest commit to Netlify)*
 
-**Live URL:** not deployed yet (planned for 19 December).
+**Demo video:** *(pending recording — add link before submitting)*
 
 ## What it does
 
 1. **Workload input** (built). Several lines per workload: provider and model, requests per month,
    input and output tokens, task type, quality requirement, share of input that is a repeated prefix,
    and share of requests that can wait 24 hours. The form survives a reload.
-2. **Plain-English intake** (planned). Describe the workload in a sentence and an LLM turns it into
-   structured lines that you review and edit first. If the call fails, the manual form takes over.
+2. **Plain-English intake** (built). Describe the workload in a sentence and `POST /api/intake`
+   turns it into structured lines via Gemini (`responseSchema` + zod validation). Inferred values are
+   badged and nothing is calculated until confirmed. If the call fails, times out, or hits the daily
+   cap, the manual form takes over cleanly.
 3. **Cost engine** (built). Plain TypeScript, no LLM. Five levers (model downgrade, routing, batch,
    prompt caching, Meterline's committed-use discount) applied in a fixed order so nothing is counted twice.
 4. **Results page** (built). Headline saving, a ladder of the credits, a line-by-line statement with the
    three cheapest eligible models and what you give up by taking each.
-5. **Lead capture** (planned). Email after the result, stored in Supabase, with a Resend email.
-6. **Shareable result** (planned). A public URL with email and company stripped, and a generated
-   social preview image.
+5. **Lead capture** (built). Asked only after results (`POST /api/lead`), stored privately in
+   Supabase (RLS on, no public policies), with optional Resend email delivery. Savings ≥ $1,000/mo
+   show the Meterline CTA; < $50/mo show the price-drop alert signup.
+6. **Shareable result** (built). `POST /api/report` stores stripped lines and server-recomputed
+   totals. `/r/[id]` reuses `Report` with no email or company shown, plus a dynamic Open Graph image
+   at `/r/[id]/opengraph-image`.
 
 ## Quick start
 
-Needs Node 22.
+Needs Node 20+.
 
 ```bash
-npm install
+npm ci
 cp .env.example .env.local    # fill in the values below
 npm run dev                   # http://localhost:3000
 ```
@@ -43,22 +46,26 @@ npm run dev                   # http://localhost:3000
 | `npm run build` then `npm start` | Production build and server |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, strict |
-| `npm test` | Vitest (see `TESTS.md`) |
+| `npm test` | Vitest (40 tests; see `TESTS.md`) |
 
 Environment variables (see `.env.example`; none of them is committed):
 
 | Variable | Used for |
 | --- | --- |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Plain-English intake, server side only |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_DAILY_CAP` | Plain-English intake, server side only |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase project (public values) |
-| `SUPABASE_SECRET_KEY` | Lead writes, server side only |
-| `RESEND_API_KEY` | The report email, server side only |
+| `SUPABASE_SECRET_KEY` | Server-only reads/writes to `reports`, `leads`, and `rate_limits` |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Report email, server side only |
+| `NEXT_PUBLIC_SITE_URL` | Canonical origin for `metadataBase` and `/r/[id]` links |
 
-Deploy: connect the GitHub repository to Vercel and set the same variables there (planned for 19 December).
+> **Resend note:** without a verified sending domain on Resend, `onboarding@resend.dev` only
+> delivers emails to the Resend account owner's own address. Leads and `/r/[id]` share links are
+> still saved in Supabase.
+
+Deploy: connect the GitHub repository to Netlify (or Vercel), run `supabase/schema.sql` in the
+Supabase SQL Editor, and set the same environment variables in the host dashboard.
 
 ## Decisions
-
-Five trade-offs made so far, with the reason for each. More are added as the build goes on.
 
 1. **The cost engine is deterministic and the LLM stays out of it.** A model that can hallucinate a
    price has no place in a tool whose whole value is a trustworthy number. The LLM only turns text into
@@ -71,14 +78,15 @@ Five trade-offs made so far, with the reason for each. More are added as the bui
 4. **Tier placements are judgment grounded in provider documentation, not benchmark scores,** and a small
    model only counts as mid on the tasks its own provider names it for (`MODEL_TIERS.md`). That errs
    toward fewer, safer recommendations rather than bigger headline savings.
-5. **Plain CSS tokens instead of a CSS framework,** designed and measured at 1920 by 1080 first. The page
-   is one designed statement, so a utility framework would only have added a dependency.
+5. **Serverless rate limiting via Supabase RPC instead of in-memory counters.** In-memory maps reset
+   on every cold start; `consume_quota` keeps per-IP limits and the global daily Gemini cap atomic in Postgres.
 
 ## Repository documents
 
 - `ARCHITECTURE.md`: system diagram, data flow, stack, assumptions, and what changes at scale.
-- `BUILD_LOG.md`: daily journal.
+- `BUILD_LOG.md`: daily journal (Days 1–6).
+- `PROMPTS.md`: intake system prompt, JSON schema, validation, and real failures.
 - `PRICING_SOURCES.md` and `MODEL_TIERS.md`: where every price and tier placement comes from.
-- `TESTS.md`: every automated test and how to run it.
-- Still to come: `PROMPTS.md`, `GTM.md`, `UNIT_ECONOMICS.md`, `CUSTOMER_CONVERSATIONS.md`,
-  `LANDING_COPY.md`, `METRICS.md`, `RETRO.md`.
+- `TESTS.md`: automated test list and how to run them.
+- `GTM.md`, `UNIT_ECONOMICS.md`, `METRICS.md`, `LANDING_COPY.md`, `RETRO.md`.
+- `supabase/schema.sql`: database schema and RLS setup.
