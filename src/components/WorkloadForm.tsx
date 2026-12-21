@@ -16,6 +16,7 @@ import {
 } from "@/lib/workload/storage";
 import { countErrors } from "@/lib/workload/validate";
 import LineEditor from "./LineEditor";
+import PlainEnglishIntake from "./PlainEnglishIntake";
 import { useTween } from "./useTween";
 
 export default function WorkloadForm() {
@@ -91,6 +92,14 @@ export default function WorkloadForm() {
               </span>
             </p>
           ) : null}
+
+          <PlainEnglishIntake
+            onApply={(next) => {
+              commit(next);
+              setShowAllErrors(false);
+              setUndo(null);
+            }}
+          />
 
           <ol className="lines__list">
             {lines.map((line, i) => (
