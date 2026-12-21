@@ -8,7 +8,12 @@ committed-use capacity and a routing gateway.
 
 **Live URL:** `https://melodic-kitten-964c15.netlify.app` *(verify after pushing latest commit to Netlify)*
 
-**Demo video:** *(pending recording — add link before submitting)*
+**Demo video:** [docs/demo.mp4](docs/demo.mp4)
+
+## Screenshots
+
+- Plain-English intake & review: [docs/screenshots/01-intake-review.png](docs/screenshots/01-intake-review.png)
+- Re-issued bill report (1920×1080): [docs/screenshots/02-report-1920.png](docs/screenshots/02-report-1920.png)
 
 ## What it does
 
