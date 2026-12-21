@@ -12,18 +12,20 @@ import { formatCredit, formatIsoDate, formatMoney, formatPercent } from "@/lib/w
 import { LEVERS } from "@/lib/workload/labels";
 import { buildLadder } from "@/lib/workload/ladder";
 import LeverLadder from "./LeverLadder";
+import LeadCapture from "./LeadCapture";
 import LineStatement from "./LineStatement";
 
 interface Props {
   lines: WorkloadLine[];
   isExample: boolean;
+  isShared?: boolean;
 }
 
 function latestPriceDate(): string {
   return MODELS.reduce((max, m) => (m.priceChecked > max ? m.priceChecked : max), "");
 }
 
-export default function Report({ lines, isExample }: Props) {
+export default function Report({ lines, isExample, isShared = false }: Props) {
   const report = evaluateReport(lines);
   const ladder = buildLadder(report);
   const checked = formatIsoDate(latestPriceDate());
@@ -51,7 +53,12 @@ export default function Report({ lines, isExample }: Props) {
   return (
     <div className="shell">
       <article className="sheet" aria-labelledby="report-title">
-        {isExample ? (
+        {isShared ? (
+          <div className="example-bar">
+            <span>Shared read-only report. No email or company details are shown here.</span>
+            <Link href="/">Run your own check</Link>
+          </div>
+        ) : isExample ? (
           <div className="example-bar">
             <span>This is the example workload. Replace it with yours to get your own bill.</span>
             <Link href="/">Enter my workload</Link>
@@ -168,6 +175,10 @@ export default function Report({ lines, isExample }: Props) {
             </div>
           )}
         </section>
+
+        {!isShared ? (
+          <LeadCapture lines={lines} savingsBand={band} isExample={isExample} />
+        ) : null}
 
         <section className="sec method sec--method" aria-labelledby="method-title">
           <h2 id="method-title">How this was worked out</h2>
