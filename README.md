@@ -12,8 +12,9 @@ committed-use capacity and a routing gateway.
 
 ## Screenshots
 
-- Plain-English intake & review: [docs/screenshots/01-intake-review.png](docs/screenshots/01-intake-review.png)
-- Re-issued bill report (1920×1080): [docs/screenshots/02-report-1920.png](docs/screenshots/02-report-1920.png)
+- Plain-English intake & workload form: [docs/screenshots/01-input.png](docs/screenshots/01-input.png)
+- Re-issued bill report: [docs/screenshots/02-report.png](docs/screenshots/02-report.png)
+- Shareable read-only report (`/r/[id]`): [docs/screenshots/03-shared-report.png](docs/screenshots/03-shared-report.png)
 
 ## What it does
 
