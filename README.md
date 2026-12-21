@@ -6,7 +6,7 @@ statement they can read in a minute. It is for engineers and founders whose API 
 and it is a free lead-generation tool for Meterline (a fictional company for this assignment) that sells
 committed-use capacity and a routing gateway.
 
-**Live URL:** `https://melodic-kitten-964c15.netlify.app` *(verify after pushing latest commit to Netlify)*
+**Live URL:** `https://rebill-llm.netlify.app` *(verify after pushing latest commit to Netlify)*
 
 **Demo video:** [docs/demo.mp4](docs/demo.mp4)
 

@@ -54,3 +54,6 @@ $$;
 
 revoke all on function public.consume_quota(text, integer, integer) from public, anon, authenticated;
 grant execute on function public.consume_quota(text, integer, integer) to service_role;
+
+grant usage on schema public to service_role;
+grant all on table public.reports, public.leads, public.rate_limits to service_role;
