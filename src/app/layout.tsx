@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
+import { getSiteUrl } from "@/lib/server/siteUrl";
 import "./globals.css";
 
 const sans = IBM_Plex_Sans({
@@ -19,6 +20,7 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: "Rebill LLM cost check",
   description:
     "Enter what you run on LLM APIs today. Rebill re-issues your monthly bill with every saving itemised, priced from published list prices.",
@@ -63,8 +65,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="site-foot on-desk">
           <div className="shell">
             <p>
-              Prices are published list prices, checked 17 December 2026. Your workload is saved in
-              this browser only.
+              Prices are published list prices, checked 17 December 2026. Draft workloads stay in
+              your browser until you create a share link, request a report email, or use plain-English
+              intake.
             </p>
           </div>
         </footer>
